@@ -5,6 +5,13 @@ This file is used to list changes made in each version of the maven cookbook.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.0.3](https://github.com/sous-chefs/maven/compare/v7.0.2...v7.0.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ci:** grant PR title validation access ([39daae9](https://github.com/sous-chefs/maven/commit/39daae987fa616d3acf219e3f39b566f1a8e6c9c))
+
 ## [7.0.2](https://github.com/sous-chefs/maven/compare/v7.0.1...v7.0.2) (2026-07-09)
 
 
