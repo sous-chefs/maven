@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'shellwords'
+
 provides :maven_install
 unified_mode true
 
@@ -30,6 +32,10 @@ property :user, String,
 property :group, String,
          default: 'root',
          description: 'Group that owns the installation.'
+
+property :link_path, String, default: '/usr/local/bin/mvn'
+property :manage_mavenrc, [true, false], default: true
+property :mavenrc_mode, String, default: '0755', regex: /\A0[0-7]{3}\z/
 
 property :mavenrc_path, String,
          default: '/etc/mavenrc',
@@ -76,17 +82,18 @@ action :install do
     group new_resource.group
   end
 
-  link '/usr/local/bin/mvn' do
+  link new_resource.link_path do
     to ::File.join(new_resource.install_dir, 'bin', 'mvn')
     action(new_resource.append_env_path ? :create : :delete)
   end
 
   file new_resource.mavenrc_path do
+    only_if { new_resource.manage_mavenrc }
     owner new_resource.user
     group new_resource.group
-    mode '0755'
+    mode new_resource.mavenrc_mode
     content <<~MAVENRC
-      export M2_HOME=#{new_resource.install_dir}
+      export M2_HOME=#{Shellwords.escape(new_resource.install_dir)}
       export MAVEN_OPTS="#{new_resource.maven_opts}"
     MAVENRC
   end
@@ -94,6 +101,7 @@ end
 
 action :remove do
   file new_resource.mavenrc_path do
+    only_if { new_resource.manage_mavenrc }
     action :delete
   end
 
@@ -102,7 +110,7 @@ action :remove do
     action :delete
   end
 
-  link '/usr/local/bin/mvn' do
+  link new_resource.link_path do
     action :delete
   end
 end

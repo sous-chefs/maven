@@ -9,7 +9,9 @@ package value_for_platform_family(
   'debian' => 'default-jdk-headless'
 )
 
-maven_install 'default'
+maven_install 'default' do
+  mavenrc_mode '0644'
+end
 
 maven_settings 'settings.localRepository' do
   value '/var/lib/maven/.m2/repository'
@@ -18,6 +20,8 @@ end
 maven_artifact 'commons-lang3' do
   group_id 'org.apache.commons'
   version '3.17.0'
+  batch_mode true
+  local_repository '/var/lib/maven/.m2/repository'
   dest '/usr/local/maven-artifacts'
 end
 

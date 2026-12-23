@@ -10,7 +10,7 @@ property :artifact_id, String,
          description: 'Maven artifactId. Defaults to the resource name.'
 
 property :group_id, String,
-         required: true,
+         required: [:install, :put],
          description: 'Maven groupId.'
 
 property :version, String,
@@ -47,6 +47,15 @@ property :repositories, Array,
 property :transitive, [true, false],
          default: false,
          description: 'Whether to resolve transitive dependencies.'
+
+property :executable, String, default: 'mvn'
+property :local_repository, String, regex: %r{\A/}
+property :settings_file, String
+property :global_settings_file, String
+property :offline, [true, false], default: false
+property :strict_checksums, [true, false], default: false
+property :batch_mode, [true, false], default: false
+property :environment, Hash, default: {}
 
 property :timeout, Integer,
          default: 600,
@@ -93,19 +102,26 @@ action_class do
   end
 
   def mvn_command
-    force_update = new_resource.version.end_with?('-SNAPSHOT') ? '-U' : ''
+    options = [new_resource.executable]
+    options << '-U' if !new_resource.offline && new_resource.version.end_with?('-SNAPSHOT')
+    options << '-o' if new_resource.offline
+    options << '-C' if new_resource.strict_checksums
+    options << '-B' if new_resource.batch_mode
+    options.push('-s', new_resource.settings_file) if new_resource.settings_file
+    options.push('-gs', new_resource.global_settings_file) if new_resource.global_settings_file
+    options << "-Dmaven.repo.local=#{new_resource.local_repository}" if new_resource.local_repository
     plugin = "org.apache.maven.plugins:maven-dependency-plugin:#{new_resource.plugin_version}:get"
     parts = [
-      'mvn', force_update, plugin,
+      plugin,
       "-DgroupId=#{new_resource.group_id}",
       "-DartifactId=#{new_resource.artifact_id}",
       "-Dversion=#{new_resource.version}",
       "-Dpackaging=#{new_resource.packaging}",
       "-DremoteRepositories=#{new_resource.repositories.join(',')}",
-      "-Dtransitive=#{new_resource.transitive}"
+      "-Dtransitive=#{new_resource.transitive}",
     ]
     parts << "-Dclassifier=#{new_resource.classifier}" if new_resource.classifier
-    parts.reject { |p| p.nil? || p.empty? }.join(' ')
+    options + parts
   end
 
   def fetch_artifact(artifact_action)
@@ -124,13 +140,14 @@ action_class do
       not_if { ::Dir.exist?(dest_dir) }
     end
 
-    shell_out!(mvn_command, timeout: new_resource.timeout)
+    shell_out!(*mvn_command, timeout: new_resource.timeout, environment: new_resource.environment)
     cached_file = cached_artifact_path
 
-    return if ::File.exist?(dest_file) && file_sha256(cached_file) == file_sha256(dest_file)
+    unless ::File.exist?(dest_file) && file_sha256(cached_file) == file_sha256(dest_file)
 
-    converge_by "#{artifact_action} maven artifact #{new_resource.group_id}:#{new_resource.artifact_id}:#{new_resource.version}" do
-      FileUtils.cp(cached_file, dest_file, preserve: true)
+      converge_by "#{artifact_action} maven artifact #{new_resource.group_id}:#{new_resource.artifact_id}:#{new_resource.version}" do
+        FileUtils.cp(cached_file, dest_file, preserve: true)
+      end
     end
 
     file dest_file do
@@ -148,30 +165,24 @@ action_class do
     exact_path = ::File.join(local_repository_path, relative_repository_path, install_file_name)
     return exact_path if ::File.exist?(exact_path)
 
-    matches = Dir.glob(::File.join(local_repository_path, relative_repository_path, install_file_glob)).sort
-    raise "Unable to locate downloaded artifact for #{artifact_coordinate}" if matches.empty?
+    if new_resource.version.end_with?('-SNAPSHOT')
+      folder = ::File.dirname(exact_path)
+      prefix = Regexp.escape("#{new_resource.artifact_id}-#{new_resource.version.delete_suffix('SNAPSHOT')}")
+      suffix = Regexp.escape("#{new_resource.classifier && "-#{new_resource.classifier}"}.#{new_resource.packaging}")
+      pattern = /\A#{prefix}(\d{8}\.\d{6})-(\d+)#{suffix}\z/
+      latest = ::Dir.children(folder).filter_map { |name| pattern.match(name) }.max_by { |m| [m[1], m[2].to_i] }
+      return ::File.join(folder, latest.to_s) if latest
+    end
 
-    matches.first
+    raise "Unable to locate downloaded artifact for #{artifact_coordinate}"
   end
 
   def install_file_name
-    if new_resource.classifier.nil?
-      "#{new_resource.artifact_id}-#{new_resource.version}.#{new_resource.packaging}"
-    else
-      "#{new_resource.artifact_id}-#{new_resource.version}-#{new_resource.classifier}.#{new_resource.packaging}"
-    end
-  end
-
-  def install_file_glob
-    if new_resource.classifier.nil?
-      "#{new_resource.artifact_id}-*.#{new_resource.packaging}"
-    else
-      "#{new_resource.artifact_id}-*-#{new_resource.classifier}.#{new_resource.packaging}"
-    end
+    artifact_file_name('install')
   end
 
   def local_repository_path
-    ::File.join(ENV.fetch('HOME', Dir.home), '.m2', 'repository')
+    new_resource.local_repository || ::File.join(ENV.fetch('HOME', Dir.home), '.m2', 'repository')
   end
 
   def relative_repository_path
