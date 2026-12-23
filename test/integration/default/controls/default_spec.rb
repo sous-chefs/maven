@@ -22,6 +22,7 @@ control 'maven-config-01' do
   title 'Maven environment and settings are configured'
 
   describe file('/etc/mavenrc') do
+    its('mode') { should cmp '0644' }
     it { should exist }
     its('content') { should match(%r{export M2_HOME=/usr/local/maven}) }
     its('content') { should match(/export MAVEN_OPTS=/) }

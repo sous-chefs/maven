@@ -64,3 +64,9 @@ maven_install 'internal-mirror' do
   checksum '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 end
 ```
+
+## Installation paths
+
+Set `link_path` to change the managed launcher path. Configure
+`mavenrc_mode` (default `0755`) or use `manage_mavenrc false` to leave
+an existing environment file untouched during install and removal.

@@ -79,3 +79,16 @@ maven_artifact 'service-api' do
   transitive true
 end
 ```
+
+## Maven invocation
+
+Use `executable` for a custom binary, `environment` for process variables,
+and `settings_file` or `global_settings_file` for Maven settings.
+Use `local_repository` to set both the Maven cache and the lookup path.
+The optional `offline`, `strict_checksums` and `batch_mode` switches default
+to false. Offline mode suppresses forced snapshot updates.
+
+The resource keeps file permissions in sync even when the contents match.
+It prefers an exact filename and falls back only to matching timestamped
+snapshots, selecting the newest timestamp and numeric build number.
+Deletion needs no group ID.
