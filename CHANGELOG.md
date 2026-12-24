@@ -5,6 +5,13 @@ This file is used to list changes made in each version of the maven cookbook.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.1.0](https://github.com/sous-chefs/maven/compare/v7.0.3...v7.1.0) (2026-12-23)
+
+
+### Features
+
+* support offline Maven resolution and configurable artifact installs ([#202](https://github.com/sous-chefs/maven/issues/202)) ([18f8cc3](https://github.com/sous-chefs/maven/commit/18f8cc389a9a1fd8940633d28e5324529d6e81e8))
+
 ## [7.0.3](https://github.com/sous-chefs/maven/compare/v7.0.2...v7.0.3) (2026-12-08)
 
 
